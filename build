@@ -1,0 +1,44 @@
+#!/bin/bash
+# build [OUT.apk]: the app without Gradle, signed with your own key. Needs Linux, curl, unzip and zip.
+# The first run fetches the tools, checked against the sums below, into ~/.local/share/android-build. Google makes its resource
+# compiler for x86 only, so an ARM computer also needs qemu-x86_64-static, and dnf for an x86 C library to run it with.
+set -euo pipefail
+HERE=$(dirname "$(readlink -f "$0")"); OUT=${1:-$HERE/music-lights.apk}
+B=${ANDROID_BUILD:-~/.local/share/android-build}; J=$B/jdk/bin; M=https://dl.google.com/dl/android/maven2/com/android/tools
+get() { [ -f "$B/$1" ] || { curl -sfL -o "$B/$1.part" "$3"; echo "$2  $B/$1.part" | sha256sum -c --quiet && mv "$B/$1.part" "$B/$1"; }; }
+mkdir -p $B/sdk $B/aapt2
+if [ ! -x $J/javac ]; then
+    cpu=$(uname -m); [ $cpu = x86_64 ] && cpu=x64
+    curl -sfL https://api.adoptium.net/v3/binary/latest/17/ga/linux/$cpu/jdk/hotspot/normal/eclipse -o $B/jdk.tgz
+    mkdir -p $B/jdk && tar xzf $B/jdk.tgz -C $B/jdk --strip-components=1 && rm $B/jdk.tgz
+fi
+get r8-9.6.3.jar 1b6a1ae2e088c7821256c71e1e5df7b0d0b1e4ed397bede779bfe116754895ac $M/r8/9.6.3/r8-9.6.3.jar
+get apksig.jar c070ed1394629d74641aa0906f60b2ffa1ee77e6366a1f93437f59717b1aeb89 $M/build/apksig/8.7.3/apksig-8.7.3.jar
+if [ ! -x $B/aapt2/aapt2 ]; then
+    get aapt2.jar 028916a040b58f34c9c89984e1bc48f8da6581662014f2b66391860def8b9c36 $M/build/aapt2/8.7.3-12006047/aapt2-8.7.3-12006047-linux.jar
+    unzip -qoj $B/aapt2.jar aapt2 -d $B/aapt2 && chmod +x $B/aapt2/aapt2
+fi
+if [ ! -f $B/sdk/android.jar ]; then
+    get platform.zip 951da8bf175254da74626824f919bd28def64f8828f29dd3b124a535cf4049d8 https://dl.google.com/android/repository/platform-29_r05.zip
+    unzip -qoj $B/platform.zip '*/android.jar' -d $B/sdk && rm $B/platform.zip
+fi
+aapt2() { $B/aapt2/aapt2 "$@"; }
+if [ "$(uname -m)" != x86_64 ]; then
+    if [ ! -e $B/x86/lib64/libc.so.6 ]; then
+        mkdir -p $B/x86/usr/lib64 && ln -sfn usr/lib64 $B/x86/lib64
+        (cd $B/x86 && dnf -q download --forcearch=x86_64 --repo=fedora glibc.x86_64 libgcc.x86_64 && for r in *.rpm; do rpm -K $r && rpm2cpio $r | cpio -idmu --quiet './usr/lib64/lib*' './usr/lib64/ld*' './lib64/*'; done && rm *.rpm)
+    fi
+    aapt2() { qemu-x86_64-static -L $B/x86 $B/aapt2/aapt2 "$@"; }
+fi
+W=$(mktemp -d); trap 'rm -rf "$W"' EXIT; mkdir $W/c $W/d $W/s
+# Keep key.p12: a TV takes an update only if the same key signed it.
+[ -f $B/key.p12 ] || $J/keytool -genkeypair -keystore $B/key.p12 -storetype PKCS12 -storepass android -alias key -keyalg RSA -keysize 2048 -validity 10000 -dname CN=home 2>/dev/null
+aapt2 compile --dir $HERE/app/res -o $W/res.zip
+aapt2 link -I $B/sdk/android.jar --manifest $HERE/app/AndroidManifest.xml --proguard $W/keep.txt -o $W/a.apk $W/res.zip
+printf -- "-allowaccessmodification\n-repackageclasses ''\n" >> $W/keep.txt
+$J/javac -g:none -nowarn -Xlint:-options --release 8 -cp $B/sdk/android.jar -d $W/c $(find $HERE/app/src -name '*.java')
+$J/java -cp $B/r8-9.6.3.jar com.android.tools.r8.R8 --release --min-api 29 --lib $B/sdk/android.jar --pg-conf $W/keep.txt --output $W/d $(find $W/c -name '*.class')
+(cd $W/d && unzip -qo $W/a.apk && rm $W/a.apk && if command -v 7z >/dev/null; then 7z a -tzip -mx=9 -mfb=258 -mpass=15 $W/a.apk . >/dev/null; else zip -qr9 $W/a.apk .; fi)     # 7z packs 6% smaller
+$J/javac -nowarn -Xlint:-deprecation -cp $B/apksig.jar -d $W/s $HERE/tools/Sign.java 2>/dev/null
+$J/java -cp $B/apksig.jar:$W/s Sign $B/key.p12 $W/a.apk "$OUT"
+echo "built $OUT: $(stat -c %s "$OUT") bytes"

@@ -1,0 +1,5 @@
+numpy
+qrcode
+tinytuya
+tuya-device-sharing-sdk
+zxing-cpp
