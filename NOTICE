@@ -1,0 +1,11 @@
+Parts of this software were rewritten in Java from these projects, each under
+the MIT License (its text is in LICENSE), whose notices are kept here:
+
+Bulb.java, from tinytuya (https://github.com/jasonacox/tinytuya)
+Copyright (c) 2024 Jason Cox
+
+Cloud.java, from tuya-device-sharing-sdk (https://github.com/tuya/tuya-device-sharing-sdk)
+Copyright (c) 2023 Tuya
+
+Qr.java, after QR Code generator (https://www.nayuki.io/page/qr-code-generator-library)
+Copyright (c) 2026 Project Nayuki

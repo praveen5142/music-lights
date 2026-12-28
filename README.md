@@ -59,4 +59,4 @@ computer; the x86 path is simpler but untried.
 | `Beats.java` | is it music, and when is the next beat due? |
 | `Show.java`, `Bulb.java` | all lights together, and one light over its open connection |
 
-Where the parts come from, and what was tried: [prior-art.md](prior-art.md). Licence: [MIT](LICENSE).
+Where the parts come from, and what was tried: [prior-art.md](prior-art.md). Licence: [MIT](LICENSE); whose work it builds on: [NOTICE](NOTICE).
