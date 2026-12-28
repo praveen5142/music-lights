@@ -35,7 +35,7 @@ every app on waking, and this one then starts itself again. Bought another bulb?
   `adb shell "am start-foreground-service -n home.musiclights/.Lights --es bulbs 'NAME ID ADDRESS KEY_IN_HEX;NAME ...'"`
 - **What stays on the TV:** the lights' names, ids, addresses and keys, in the app's private storage, left out of backups. The login is
   ended as soon as they are read. Uninstalling removes everything.
-- **Tested on one TV:** a Xiaomi with Android 10. The rest is unknown, and three things are likely to differ:
+- **Tested on one TV:** a Xiaomi with Android 10, through setup, standby and a restart. The rest is unknown, and three things are likely to differ:
   - Lights early or late: change `LEAD` in `Lights.java`. TVs differ in how long they hold sound back.
   - A TV that passes Dolby sound on untouched may give the app only silence.
   - Android 11 and newer limit what an app may hear after a restart. You may have to open the app once.

@@ -14,7 +14,7 @@ final class Cloud {
     static String gate = "https://apigw.iotbing.com";                  // the test puts its own server here
     // Tuya gave this id to Home Assistant; other open projects borrow it too. The phone may therefore name Home Assistant.
     private static final String APP = "HA_3y9q4ak7g4ephrvke";
-    static final String OLD = "E0020002", UNKNOWN = "USERCODE_INCORRECT";
+    static final String OLD = "E0020002";
 
     /** Tuya answered, and said no. */
     static final class Refused extends IOException {

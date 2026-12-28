@@ -21,7 +21,6 @@ public class Screen extends Activity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         unit = (int) (getResources().getDisplayMetrics().heightPixels / 54f);      // the layout is 54 units high on any TV
         if (count() > 0) home(); else code(null);
     }
@@ -42,7 +41,7 @@ public class Screen extends Activity {
         boolean on = Lights.wanted(this), hears = checkSelfPermission(HEAR) == PackageManager.PERMISSION_GRANTED;
         fresh(on ? "Music Lights is on" : "Music Lights is off");
         home = true;
-        say(on && !hears ? "It cannot hear the TV until you allow it." : "Lights: " + count() + (on ? ". Play some music and they follow the beat. When it ends they go back to how they were." : ""));
+        say(on && !hears ? "It cannot hear the TV until you allow it." : "Lights: " + count() + (on ? ". They follow the music, and go back to how they were when it ends." : ""));
         press(on && !hears ? "Allow" : on ? "Turn off" : "Turn on", () -> { if (on && hears) { Lights.want(this, false); home(); } else allow(); }).requestFocus();
         press("Set up the lights again", () -> code(null));
     }
@@ -61,7 +60,7 @@ public class Screen extends Activity {
         Runnable next = () -> { user = e.getText().toString().trim(); if (!user.isEmpty()) scan(); };
         e.setOnEditorActionListener((v, a, k) -> { if (k == null || k.getAction() == KeyEvent.ACTION_DOWN) next.run(); return true; });
         press("Next", next);
-        say("The lights will change on every beat. Not for homes where someone is sensitive to flashing lights.");
+        say("The lights will flash with the music. Not for anyone sensitive to that.");
         e.requestFocus();
     }
 
@@ -118,8 +117,8 @@ public class Screen extends Activity {
             ui(mine, () -> {
                 fresh(here.size() + " of " + lights.size() + " lights found");
                 if (!here.isEmpty()) say(String.join(", ", here));
-                if (!lost.isEmpty()) say("No answer from: " + String.join(", ", lost) + ". If it was off at the wall, it joins later by itself. If it is on another Wi-Fi or older than Tuya's version 3.5, it cannot.");
-                say("The TV now asks if this app may record audio. That lets it hear what the TV plays. It uses no microphone and keeps no sound.");
+                if (!lost.isEmpty()) say("No answer from: " + String.join(", ", lost) + ". If it was off at the wall, it joins later. If it is on another Wi-Fi or older than Tuya's version 3.5, it cannot.");
+                say("The TV now asks if this app may record audio: that is how it hears what the TV plays. It uses no microphone and keeps no sound.");
                 press("Turn on", this::allow).requestFocus();
             });
         });
@@ -146,8 +145,8 @@ public class Screen extends Activity {
         new Thread(() -> {
             try { w.run(); } catch (Exception e) {
                 Show.log("setup: " + e);
-                ui(mine, () -> code(e instanceof Cloud.Refused && ((Cloud.Refused) e).code.equals(Cloud.UNKNOWN) ? "Tuya does not know that User Code. Capital and small letters matter."
-                        : e instanceof Cloud.Refused ? "Tuya said: " + e.getMessage() : "Tuya could not be reached. Is the TV online?"));
+                ui(mine, () -> code(e instanceof Cloud.Refused ? "Tuya said: " + e.getMessage() + ". Capital and small letters matter."
+                        : "Tuya could not be reached. Is the TV online?"));
             }
         }).start();
     }
@@ -161,10 +160,8 @@ public class Screen extends Activity {
         page.setOrientation(LinearLayout.VERTICAL);
         page.setPadding(5 * unit, 3 * unit, 5 * unit, 3 * unit);
         page.setBackgroundColor(0xff1b1035);
-        ScrollView all = new ScrollView(this);
-        all.setFillViewport(true);
-        all.addView(page);
-        setContentView(all);
+        page.setKeepScreenOn(true);
+        setContentView(page);
         say(title).setTextSize(0, 3.4f * unit);
     }
 
@@ -188,6 +185,8 @@ public class Screen extends Activity {
         b.setText(s);
         b.setTextSize(0, 2.2f * unit);
         b.setOnClickListener(v -> r.run());
+        b.getBackground().setTint(0xff4a3a7a);
+        b.setOnFocusChangeListener((v, here) -> v.getBackground().setTint(here ? 0xffd6336c : 0xff4a3a7a));      // Android's own greys look alike
         page.addView(b, 30 * unit, -2);
         return b;
     }
