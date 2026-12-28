@@ -9,6 +9,10 @@ phone or computer in between: once set up, the TV talks straight to the bulbs.
 > **Flashing lights.** Every light changes colour on every beat, up to three times a second. Do not use this where someone may have
 > photosensitive epilepsy.
 
+[![Six moments of one song: the whole wall is orange, cyan, red, blue, pink, then violet](docs/demo.jpg)](docs/demo.mp4)
+
+*A song on the TV, and the room's bulbs following it. Click for the video: 18 seconds, no sound, and it flashes.*
+
 ## What you need
 
 - A TV or box with Android 10 or newer.
