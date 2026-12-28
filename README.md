@@ -18,7 +18,8 @@ phone or computer in between: once set up, the TV talks straight to the bulbs.
 
 ## Set it up
 
-1. Install `music-lights.apk`: from a USB stick, with a downloader app on the TV, or with `adb install -r music-lights.apk`.
+1. Get `music-lights.apk` from the [latest release](https://github.com/praveen5142/music-lights/releases/latest) and install it: from a USB
+   stick, with a downloader app on the TV, or with `adb install -r music-lights.apk`. Android will say it does not know where the app is from.
 2. Open **Music Lights** on the TV and type your **User Code**. It is in the phone app: Me, the gear at the top, Account and Security.
 3. A QR code appears. In the same phone app tap +, then Scan, point it at the TV, and tap Confirm.
 4. The TV lists the lights it found. Choose **Turn on**, and allow it to "record audio": that is how Android lets an app hear what
