@@ -24,7 +24,8 @@ phone or computer in between: once set up, the TV talks straight to the bulbs.
 4. The TV lists the lights it found. Choose **Turn on**, and allow it to "record audio": that is how Android lets an app hear what
    the TV plays. It never opens a microphone and keeps no sound.
 
-Play a song. The lights join after ten to fifteen seconds. Bought another bulb? Choose **Set up the lights again**.
+Play a song. The lights join after ten to fifteen seconds. After the TV wakes from standby, give it up to two minutes: TVs often end
+every app on waking, and this one then starts itself again. Bought another bulb? Choose **Set up the lights again**.
 
 ## Good to know
 

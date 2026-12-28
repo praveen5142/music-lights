@@ -15,6 +15,9 @@ Measured, so nobody has to try again (one TV, seven bulbs, December 2026):
 - The addresses in Tuya's list are the home's public one, so the app looks for each light by its key. A bulb refuses a wrong key in 0.25 s;
   seven lights were found on a home network in 13 s.
 - The app hears a beat 165 ms before a microphone beside the TV does. Hence `LEAD`.
+- The TV's power button only suspends it. On waking it ended nearly every app to get memory, and Android stopped this one's restart ("due to
+  app idle"); no boot message comes, because it is no boot. Hence the alarm in `Lights.java`. With its service stopped and its process killed
+  by hand, the app was back after 39 s.
 - For 5 to 7 s after connecting, or after a pause of 10 s, bulbs answer 200 to 900 ms late; then in about 30 ms. Hence the fade-in, and no pauses.
 - Two Visualizers on session 0 share one ear: when one is released, the other hears silence. The app then opens its own again.
 - Speech passes for a steady beat now and then, but does not keep its tempo. Asking for both: two short false starts in 18 minutes of three

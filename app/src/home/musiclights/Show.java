@@ -228,7 +228,7 @@ final class Show {
             slow = false;
             for (Bulb b : on.values()) slow |= !b.awake();
         }
-        log(on.size() + (slow ? " lights, some slow" : " lights awake"));
+        log(on.size() + (slow ? " lights, slow" : " lights awake"));
     }
 
     /** A beat gives every bulb the next colour; between beats it eases down. Never stops sending: idle bulbs doze off. */

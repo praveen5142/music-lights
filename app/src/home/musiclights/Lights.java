@@ -20,6 +20,7 @@ public class Lights extends Service {
     private volatile long musicAt;
     private final Semaphore wake = new Semaphore(0), beats = new Semaphore(0);
     private AudioManager audio;
+    private PowerManager power;
     private AudioManager.AudioPlaybackCallback watch;
     /** Runs while the app is on, and after that until every light has been given back. */
     static volatile Thread show;
@@ -45,6 +46,7 @@ public class Lights extends Service {
 
     @Override public void onCreate() {
         audio = getSystemService(AudioManager.class);
+        power = getSystemService(PowerManager.class);
         NotificationManager n = getSystemService(NotificationManager.class);
         n.createNotificationChannel(new NotificationChannel("on", "Music Lights", NotificationManager.IMPORTANCE_LOW));
         startForeground(1, new Notification.Builder(this, "on").setSmallIcon(android.R.drawable.ic_media_play).setContentTitle("Music Lights is on").build());
@@ -58,6 +60,11 @@ public class Lights extends Service {
         } catch (java.io.IOException e) { Show.log("bulbs not kept: " + e); }
         if (i != null && i.hasExtra("on")) getSharedPreferences("music", 0).edit().putBoolean("on", i.getBooleanExtra("on", false)).commit();
         on = wanted(this);
+        // Waking from standby, a TV may end every app to get memory, and Android does not bring this one back: it counts as idle. An
+        // alarm does, once a minute; one that fell due during standby goes off as soon as the TV wakes.
+        AlarmManager clock = getSystemService(AlarmManager.class);
+        PendingIntent again = PendingIntent.getForegroundService(this, 0, new Intent(this, Lights.class), 0);
+        if (on) clock.setRepeating(AlarmManager.ELAPSED_REALTIME, SystemClock.elapsedRealtime() + 60000, 60000, again); else clock.cancel(again);
         if (show == null) {
             watch = new AudioManager.AudioPlaybackCallback() {
                 @Override public void onPlaybackConfigChanged(List<AudioPlaybackConfiguration> all) { heed(all); }
@@ -99,7 +106,7 @@ public class Lights extends Service {
                 }
                 hear(v);
             } catch (RuntimeException e) {
-                Show.log("cannot listen: " + e);
+                Show.log("cannot hear: " + e);
                 Show.sleep(5000);
             } finally {
                 if (v != null) v.release();
@@ -122,7 +129,7 @@ public class Lights extends Service {
                 sound |= x[i] != 0;
             }
             boolean beat = b.step(x);
-            if (b.music()) musicAt = SystemClock.elapsedRealtime();
+            if (b.music()) musicAt = power.isInteractive() ? SystemClock.elapsedRealtime() : 0;       // switched off: at once, it sleeps in 10 s
             if (beat && sound) beats.release();
             quiet = sound ? 0 : quiet + 1;
             idle = playing ? 0 : idle + 1;
@@ -136,38 +143,37 @@ public class Lights extends Service {
 
     private boolean music() { return on && musicAt > 0 && SystemClock.elapsedRealtime() - musicAt < (playing ? CHANGE : OVER); }
 
+    private static void restore(Show s) { try { s.leave(); } catch (Exception e) { Show.log("" + e); } }
+
     private void play() {
         Show s = lights = new Show(getFilesDir());
-        try { if (s.unfinished()) s.leave(); } catch (Exception e) { Show.log("restore: " + e); }
-        long again = SystemClock.elapsedRealtime() + 600000;          // a light that was off at the wall: try every 10 minutes
+        restore(s);
+        int tried = 0;                                                 // a light that was off at the wall: every 10 minutes
         while (on) {
             if (!music()) {
-                if (s.unfinished() && SystemClock.elapsedRealtime() > again) {
-                    again = SystemClock.elapsedRealtime() + 600000;
-                    try { s.leave(); } catch (Exception e) { Show.log("restore: " + e); }
-                }
-                Show.sleep(playing ? 200 : 1000);
+                if (s.unfinished() && ++tried % 1000 == 0) restore(s);
+                Show.sleep(600);
                 continue;
             }
-            PowerManager.WakeLock awake = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "music:lights");
+            PowerManager.WakeLock awake = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "music:lights");
             WifiManager.WifiLock wifi = getSystemService(WifiManager.class).createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "music:lights");
             awake.acquire(6 * 3600 * 1000L);                       // the lights must be given back even if the TV is switched off
             wifi.acquire();
             try {
-                Show.log("music: taking the lights");
+                Show.log("music");
                 if (s.enter() > 0) s.warm();
                 beats.drainPermits();
                 while (music() && s.size() > 0) s.tick(beats.tryAcquire(10, TimeUnit.MILLISECONDS));
             } catch (Exception e) {
-                Show.log("show: " + e);
+                Show.log("" + e);
             } finally {
-                try { s.leave(); } catch (Exception e) { Show.log("restore: " + e); }
+                restore(s);
                 if (music()) Show.sleep(10000);
                 wifi.release();
                 awake.release();
             }
         }
-        if (watch != null) audio.unregisterAudioPlaybackCallback(watch);
+        audio.unregisterAudioPlaybackCallback(watch);
         new Handler(Looper.getMainLooper()).post(() -> {
             show = null;
             if (wanted(this)) startForegroundService(new Intent(this, Lights.class));      // switched on again meanwhile
