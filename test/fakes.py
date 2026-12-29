@@ -81,7 +81,7 @@ class Bulb:
     def __init__(self, ip, key, **dps):
         self.ip, self.key, self.colours = ip, key.encode("latin1"), []
         self.dps = {"20": True, "21": "white", "22": 500, "23": 300, "24": "000003e803e8", "25": "scene=1;x", "26": 0, "34": False, **dps}
-        self.first = dict(self.dps)
+        self.first, self.modes, self.away = dict(self.dps), [], (0, 0)
         self.door = socket.create_server((ip, 6668))
         threading.Thread(target=self.serve, daemon=True).start()
 
@@ -99,6 +99,8 @@ class Bulb:
             c.sendall(mh.pack_message(mh.TuyaMessage(seq, cmd, code, payload, 0, True, 0x6699, True), hmac_key=key))
         try:
             while head := f.read(18):
+                while self.away[0] < time.time() < self.away[1]:             # the Wi-Fi holds it up; it all arrives afterwards
+                    time.sleep(.02)
                 m = mh.unpack_message(head + f.read(struct.unpack(">I", head[14:])[0] + 4), hmac_key=key, no_retcode=True)
                 if not m.crc_good:
                     return
@@ -117,6 +119,8 @@ class Bulb:
                     if "28" in new:
                         self.colours.append((time.time(), new.pop("28")))
                     self.dps.update(new)
+                    if "21" in new:
+                        self.modes.append((time.time(), new["21"]))
                     say(CONTROL, b"")
                     if new:
                         say(STATUS, b"3.5" + bytes(12) + json.dumps({"protocol": 4, "t": 1, "data": {"dps": new}}).encode())

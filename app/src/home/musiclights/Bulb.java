@@ -26,8 +26,7 @@ final class Bulb implements Closeable {
     final Map<String, String> dps = new java.util.concurrent.ConcurrentHashMap<>();
     volatile boolean gone;
     volatile long heardAt = System.nanoTime();
-    private final ArrayDeque<Long> asked = new ArrayDeque<>();
-    private final List<Integer> late = new ArrayList<>();       // ms it took to answer, for its last ten colours
+    private volatile int unanswered;
 
     Bulb(String name, String id, String ip, byte[] key) throws IOException {
         this.name = name; this.id = id; this.ip = ip; this.key = key;
@@ -60,15 +59,10 @@ final class Bulb implements Closeable {
             s.setSoTimeout(0);
             while (true) {
                 String said = new String(readFrame());
-                long now = System.nanoTime();
-                heardAt = now;
+                heardAt = System.nanoTime();
+                unanswered = 0;
                 Matcher m = DP.matcher(said);
                 while (m.find()) dps.put(m.group(1), m.group(2));
-                if (cmd == CONTROL) synchronized (asked) {
-                    Long at = asked.poll();
-                    if (at != null) late.add((int) ((now - at) / 1000000));
-                    if (late.size() > 10) late.remove(0);
-                }
             }
         } catch (IOException | RuntimeException e) {
             gone = true;
@@ -81,7 +75,7 @@ final class Bulb implements Closeable {
         byte[] json = ("{\"protocol\":5,\"t\":" + System.currentTimeMillis() / 1000 + ",\"data\":{\"dps\":{" + dps + "}}}").getBytes();
         byte[] all = Arrays.copyOf(VERSION, VERSION.length + json.length);
         System.arraycopy(json, 0, all, VERSION.length, json.length);
-        synchronized (asked) { asked.add(System.nanoTime()); }
+        unanswered++;
         write(CONTROL, all);
     }
 
@@ -96,10 +90,8 @@ final class Bulb implements Closeable {
         return null;
     }
 
-    /** Did it answer its last ten colours within 100 ms? */
-    boolean awake() { synchronized (asked) { return late.size() == 10 && Collections.max(late) <= 100; } }
-
-    void forget() { synchronized (asked) { late.clear(); } }
+    /** Is the Wi-Fi holding up what it was told? More would wait in line, and then play long after its beat. */
+    boolean stuck() { return unanswered > 4; }
 
     @Override public void close() { try { s.close(); } catch (IOException ignored) { } }
 

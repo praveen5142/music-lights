@@ -15,7 +15,9 @@ public class Lights extends Service {
     // The app hears a beat before the room does: 165 ms on the TV it was measured on (Xiaomi, Android 10). Noticing it takes about
     // 45 ms and the bulbs about 20. So the lights wait 85 ms after the beat is due; another TV may need another number.
     static final double LEAD = -0.085;
-    static final int OVER = 8000, CHANGE = 25000;                  // ms without music before the lights go back: stopped, or still playing something
+    // Between two songs, and while somebody talks, the last colour stays. ms without music before the lights go back: stopped, or still
+    // playing something, such as a film. When the TV is switched off they go back at once.
+    static final int OVER = 60000, CHANGE = 180000;
     private volatile boolean on, playing;
     private volatile long musicAt;
     private final Semaphore wake = new Semaphore(0), beats = new Semaphore(0);
@@ -129,7 +131,7 @@ public class Lights extends Service {
                 sound |= x[i] != 0;
             }
             boolean beat = b.step(x);
-            if (b.music()) musicAt = power.isInteractive() ? SystemClock.elapsedRealtime() : 0;       // switched off: at once, it sleeps in 10 s
+            if (b.music()) musicAt = SystemClock.elapsedRealtime();
             if (beat && sound) beats.release();
             quiet = sound ? 0 : quiet + 1;
             idle = playing ? 0 : idle + 1;
@@ -141,17 +143,20 @@ public class Lights extends Service {
         }
     }
 
-    private boolean music() { return on && musicAt > 0 && SystemClock.elapsedRealtime() - musicAt < (playing ? CHANGE : OVER); }
+    /** Switched off, a TV sleeps in 10 s: then the lights go back at once. */
+    private boolean music() {
+        return on && musicAt > 0 && SystemClock.elapsedRealtime() - musicAt < (playing ? CHANGE : OVER) && power.isInteractive();
+    }
 
     private static void restore(Show s) { try { s.leave(); } catch (Exception e) { Show.log("" + e); } }
 
     private void play() {
         Show s = lights = new Show(getFilesDir());
         restore(s);
-        int tried = 0;                                                 // a light that was off at the wall: every 10 minutes
+        int tried = 0;                                                 // a light out of reach: every 30 s, after 10 minutes every 10
         while (on) {
             if (!music()) {
-                if (s.unfinished() && ++tried % 1000 == 0) restore(s);
+                if (s.unfinished() && ++tried % (tried < 1000 ? 50 : 1000) == 0) restore(s);
                 Show.sleep(600);
                 continue;
             }
@@ -160,10 +165,16 @@ public class Lights extends Service {
             awake.acquire(6 * 3600 * 1000L);                       // the lights must be given back even if the TV is switched off
             wifi.acquire();
             try {
+                tried = 0;
                 Show.log("music");
-                if (s.enter() > 0) s.warm();
-                beats.drainPermits();
-                while (music() && s.size() > 0) s.tick(beats.tryAcquire(10, TimeUnit.MILLISECONDS));
+                if (s.enter() > 0) {
+                    beats.drainPermits();
+                    while (music()) {                              // even if every bulb is out of reach for a while
+                        boolean beat = beats.tryAcquire(50, TimeUnit.MILLISECONDS);
+                        Beats b = now;
+                        s.tick(beat, b == null ? 0 : b.mood);
+                    }
+                }
             } catch (Exception e) {
                 Show.log("" + e);
             } finally {

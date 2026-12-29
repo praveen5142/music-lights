@@ -76,19 +76,28 @@ class TestSetup(unittest.TestCase):
             self.assertEqual(len(kept), 4)
 
             t0 = time.time()
-            said = java("show", d, 5, NET)
+            bulbs[1].away = t0 + 10, t0 + 17                              # the Wi-Fi loses this one for 7 s
+            said = java("show", d, 20, NET, 17)
             self.assertIn("joined 3", said)
+            self.assertIn("Lamp left is silent", said)
             self.assertIn("restored true", said)
             self.assertFalse(Path(d, "saved").exists())
             start = int(re.search(r"beats from (\d+)", said)[1]) / 1000
-            seen = [[(t, c) for t, c in b.colours if t > start + .1] for b in bulbs[:3]]
-            for b, s in zip(bulbs, seen):
+            for b in bulbs[:3]:
                 self.assertEqual(b.dps, b.first)                             # back as it was
-                hues = [c[1:5] for _, c in s]
-                self.assertEqual(sum(a != b for a, b in zip(hues, hues[1:])), 9, hues)       # 5 s at two a second
-                self.assertGreater(len(s), 40)
-            self.assertEqual([c for _, c in seen[0]], [c for _, c in seen[1]])
-            self.assertLess(max(abs(a[0] - b[0]) for a, b in zip(seen[0], seen[2])), .05)       # together
+                self.assertTrue(all(m == "music" for t, m in b.modes if t < start + 20), b.modes)      # and not before the end
+            seen = [(t - start, c[1:5], int(c[9:13], 16)) for t, c in bulbs[0].colours if t < start + 20]
+            turns = [t for (_, a, _), (t, b, _) in zip(seen, seen[1:]) if a != b]
+            self.assertEqual(len(turns), 2, turns)
+            self.assertAlmostEqual(turns[0], 13.5, delta=1)                  # four bars after the first six seconds
+            self.assertAlmostEqual(turns[1], 17, delta=.6)                   # the breakdown
+            bright = [v for t, _, v in seen if 7 < t < 16]
+            self.assertAlmostEqual(sum(v == 1000 for v in bright), 18, delta=1)                        # every beat
+            self.assertLess(min(bright), 500)
+            self.assertLess(max(v for t, _, v in seen if t > 17.6), 700)
+            late = [t - start for t, _ in bulbs[1].colours]
+            self.assertLess(sum(a < 17 + t0 - start < a + .3 for a in late), 12)                       # no long line of old colours
+            self.assertGreater(sum(a > 18.5 for a in late), 5)               # and back in the show
             self.assertEqual(bulbs[3].colours, [])                           # not ours: left alone
             self.assertLess(time.time() - t0, 60)
 
@@ -131,6 +140,20 @@ class TestBeats(unittest.TestCase):
         self.assertLess(lights[0], 10)
         self.assertGreater(lights[-1], 58)
         self.assertLess(np.diff(lights).max(), 1.5)
+
+    def test_talk_over_a_song_does_not_stop_the_lights(self):
+        y, beats = track(110, 60)
+        rng, talk = np.random.default_rng(4), np.zeros(len(y))
+        for at in np.cumsum(rng.uniform(.12, .5, 200)) + 15:                  # syllables: a voice's tone and its overtones, uneven in length
+            n = np.arange(int(rng.uniform(.06, .25) * RATE)) / RATE
+            i, f = int(at * RATE), rng.uniform(220, 330)
+            if i + len(n) < len(y):
+                talk[i:i + len(n)] += .12 * sum(np.sin(2 * np.pi * f * k * n) / k ** .5 for k in range(1, 9)) * np.hanning(len(n))
+        lights = self.lights(np.clip(.6 * y + talk, -1, 1))
+        lights = lights[lights > 15]
+        self.assertLess(np.diff(lights).max(), 1.5)
+        off = np.array([np.abs(beats + .13 - t).min() for t in lights])
+        self.assertGreater(np.mean(off < .06), .9)
 
     def test_silence_noise_and_talk_are_not_music(self):
         rng = np.random.default_rng(2)
