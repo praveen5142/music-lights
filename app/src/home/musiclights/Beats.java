@@ -6,7 +6,8 @@ package home.musiclights;
 final class Beats {
     static final int RATE = 48000, HOP = 960, SLICE = 1024, WIN = 2 * SLICE;     // two slices end to end: one alone blurs the bass
     static final double STEP = (double) HOP / RATE, MIN_GAP = 0.34, SLOWEST = 0.9, STEADY = 0.12, STILL = 0.08;
-    static final int SURE = 100;                                 // 2 s more of steady beat than of none: that is music
+    static final int SURE = 800;                                 // 2 s more of steady beat than of none: that is music; 16 s without: no more
+    static final double PART = 1.0;                              // this much louder or quieter than the last 12 s: another part of the song
 
     private final double lead;
     private final int[] from, to;                                // each band's first and last+1 frequency
@@ -19,7 +20,10 @@ final class Beats {
     private final double[] gaps = new double[10];                // the tempo over the last 4 s
     private int sure;
     private boolean music;
+    private double loud, usually;
     double t, steady;
+    /** The part of the song: 1 it has just got fuller (a drop, a chorus), -1 it has just thinned out (a breakdown), 0 it goes on. */
+    volatile int mood;
 
     /** lead: seconds to speak up before a beat is due; negative when the sound is heard ahead of the room. */
     Beats(double lead) {
@@ -37,13 +41,17 @@ final class Beats {
         weight = new double[k];
         usual = new double[k];
         double sum = 0;
-        for (int i = 0; i < k; i++) sum += weight[i] = (from[i] + to[i] - 1) / 2.0 * hz < 200 ? 3 : 1;
+        for (int i = 0; i < k; i++) {
+            double mid = (from[i] + to[i] - 1) / 2.0 * hz;
+            sum += weight[i] = mid < 200 ? 3 : mid < 4000 ? 0.3 : 1;                // between drums and cymbals are the voices
+        }
         for (int i = 0; i < k; i++) weight[i] /= sum;
         for (int i = 0; i < WIN; i++) shape[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (WIN - 1));
     }
 
     /** Surely music? Speech can sound steady for a moment, but only music also keeps its tempo: together 1-4% of the time in
-     *  three audiobooks, 58-100% in ten songs (2026-12-28). Once it is music, a quiet verse may be less steady. */
+     *  three audiobooks, 58-100% in ten songs (2026-12-28). Once it is music, a quiet verse may be less steady,
+     *  and neither talk over it nor a change of tempo, which looks unsteady for 4 s, must stop the lights. */
     boolean music() { return music; }
 
     private boolean isSteady() {
@@ -64,11 +72,12 @@ final class Beats {
         n++;
         t = n * STEP;
         double[] now = new double[from.length];
-        double hit = 0;
+        double hit = 0, all = 0;
         for (int i = 0; i < now.length; i++) {
             double p = 0;
             for (int k = from[i]; k < to[i]; k++) p += re[k] * re[k] + im[k] * im[k];
             p = p / (to[i] - from[i]) + 1e-7;
+            all += weight[i] * Math.log(p);
             usual[i] = n == 1 ? p : 0.99 * usual[i] + 0.01 * p;
             now[i] = Math.log1p(p / usual[i]);
             if (before2 != null) hit += weight[i] * Math.max(now[i] - before2[i], 0);
@@ -76,8 +85,13 @@ final class Beats {
         before2 = before1;
         before1 = now;
         push(hits, hit);
+        loud = n == 1 ? all : loud + 0.01 * (all - loud);
+        usually = n == 1 ? all : usually + 0.0017 * (all - usually);
+        double more = loud - usually;
+        if (Math.abs(more) > PART) mood = more > 0 ? 1 : -1;
+        else if (Math.abs(more) < PART / 2) mood = 0;
         if (n % 20 == 0) { tempo(); push(gaps, gap); }
-        sure = Math.max(0, Math.min(SURE, sure + (isSteady() ? 1 : -1)));
+        sure = Math.max(0, Math.min(SURE, sure + (isSteady() ? 8 : music ? -1 : -8)));
         music = sure == SURE || music && sure > 0;
         double g = gap / STEP;
         push(score, 0.1 * hit + 0.9 * best(score, score.length, g));
@@ -142,7 +156,7 @@ final class Beats {
             comb[l] = same[l];
             for (int k = 2; k <= 4; k++) comb[l] += Math.max(same[k * l], Math.max(same[k * l - 1], same[k * l + 1])) / k;
             double sec = l * STEP, a = log2(sec / 0.52) / 0.7, b = log2(sec / gap) / 0.05;
-            c[l] = comb[l] * Math.exp(-0.5 * a * a) * (1 + 0.35 * Math.exp(-0.5 * b * b));
+            c[l] = comb[l] * Math.exp(-0.5 * a * a) * (1 + (music ? 1 : 0.35) * Math.exp(-0.5 * b * b));
             if (c[l] > c[arg]) arg = l;
         }
         double off = 0;

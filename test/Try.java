@@ -45,17 +45,16 @@ public class Try {
                 System.out.println("here " + String.join(",", here));
                 System.out.println("lost " + String.join(",", lost));
                 break;
-            case "show":                                               // FOLDER SECONDS NET: the lights at 120 beats a minute
+            case "show":                                               // FOLDER SECONDS NET CALM: the lights at 120 beats a minute; a breakdown after CALM seconds
                 Show.nets = Collections.singletonList(a[3]);
                 Show w = new Show(new File(a[1]));
                 System.out.println("joined " + w.enter());
-                w.warm();
                 System.out.println("beats from " + System.currentTimeMillis());
                 long t0 = System.currentTimeMillis(), beat = 0;
                 while (System.currentTimeMillis() < t0 + 1000 * Integer.parseInt(a[2])) {
                     boolean now = (System.currentTimeMillis() - t0) / 500 > beat;
                     if (now) beat++;
-                    w.tick(now);
+                    w.tick(now, System.currentTimeMillis() < t0 + 1000 * Integer.parseInt(a[4]) ? 0 : -1);
                     Show.sleep(5);
                 }
                 System.out.println("restored " + w.leave());

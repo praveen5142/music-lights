@@ -1,12 +1,13 @@
 # Music Lights
 
-A 28 KB app for Android TV that makes your Tuya or Smart Life colour bulbs follow the music the TV plays.
+A tiny app for Android TV that makes your Tuya or Smart Life colour bulbs follow the music the TV plays.
 
-It hears the TV's own sound, works out when the next beat is due, and changes every light together on it. It sleeps until something
-plays, starts only when it is music, and puts every light back as it was when the music ends. No cloud, no account of its own, no
+It hears the TV's own sound, works out when the next beat is due, and flashes every light together on it. As in a club, the colour stays
+for four bars, or until the song drops or breaks down. Talk does not start it, and between two songs the last colour stays. It puts every
+light back as it was when the TV is switched off, a minute after it stops playing, or after three minutes of something that is not music. No cloud, no account of its own, no
 phone or computer in between: once set up, the TV talks straight to the bulbs.
 
-> **Flashing lights.** Every light changes colour on every beat, up to three times a second. Do not use this where someone may have
+> **Flashing lights.** Every light flashes on every beat, up to three times a second. Do not use this where someone may have
 > photosensitive epilepsy.
 
 [![Six moments of one song: the whole wall is orange, cyan, red, blue, pink, then violet](docs/demo.jpg)](https://cdn.jsdelivr.net/gh/praveen5142/music-lights@main/docs/demo.mp4)
