@@ -22,4 +22,8 @@ Measured, so nobody has to try again (one TV, seven bulbs, December 2026):
 - Two Visualizers on session 0 share one ear: when one is released, the other hears silence. The app then opens its own again.
 - Speech passes for a steady beat now and then, but does not keep its tempo. Asking for both: two short false starts in 18 minutes of three
   audiobooks, and ten songs of ten found.
+- A song that changes tempo, or a tempo found anew, looks unsteady for 4 s. Losing trust in 2 s then froze the lights in mid-song; losing it in
+  8 s did not, in 14 songs, and two audiobooks still started nothing. The price: up to 13 s of lights when talk follows a song, before about 7.
+- Hues as a camera saw them on a white wall by day: 200, 235 and 280 all blue to violet, 45 and 150 nearly colourless; 0, 30, 60, 130, 180, 240 and
+  315 can be told apart.
 - The app is signed in steps of 4 KB: 28 KB means everything in it packs to less than 24,576 bytes.

@@ -6,7 +6,7 @@ package home.musiclights;
 final class Beats {
     static final int RATE = 48000, HOP = 960, SLICE = 1024, WIN = 2 * SLICE;     // two slices end to end: one alone blurs the bass
     static final double STEP = (double) HOP / RATE, MIN_GAP = 0.34, SLOWEST = 0.9, STEADY = 0.12, STILL = 0.08;
-    static final int SURE = 100;                                 // 2 s more of steady beat than of none: that is music
+    static final int SURE = 400;                                 // 2 s more of steady beat than of none: that is music; 8 s without: no more
 
     private final double lead;
     private final int[] from, to;                                // each band's first and last+1 frequency
@@ -43,7 +43,8 @@ final class Beats {
     }
 
     /** Surely music? Speech can sound steady for a moment, but only music also keeps its tempo: together 1-4% of the time in
-     *  three audiobooks, 58-100% in ten songs (2026-12-28). Once it is music, a quiet verse may be less steady. */
+     *  three audiobooks, 58-100% in ten songs (2026-12-28). Once it is music, a quiet verse may be less steady,
+     *  and a change of tempo, which looks unsteady for 4 s, must not stop the lights. */
     boolean music() { return music; }
 
     private boolean isSteady() {
@@ -77,7 +78,7 @@ final class Beats {
         before1 = now;
         push(hits, hit);
         if (n % 20 == 0) { tempo(); push(gaps, gap); }
-        sure = Math.max(0, Math.min(SURE, sure + (isSteady() ? 1 : -1)));
+        sure = Math.max(0, Math.min(SURE, sure + (isSteady() ? 4 : music ? -1 : -4)));
         music = sure == SURE || music && sure > 0;
         double g = gap / STEP;
         push(score, 0.1 * hit + 0.9 * best(score, score.length, g));

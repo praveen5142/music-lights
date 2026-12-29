@@ -126,6 +126,12 @@ class TestBeats(unittest.TestCase):
             self.assertGreater(np.mean(np.abs(late - np.median(late)) < .05), .9, bpm)
             self.assertGreater(np.diff(lights).min(), .33, bpm)              # never more than three flashes a second
 
+    def test_a_change_of_tempo_does_not_stop_the_lights(self):
+        lights = self.lights(np.concatenate([track(bpm, 20)[0] for bpm in (120, 95, 130)]))
+        self.assertLess(lights[0], 10)
+        self.assertGreater(lights[-1], 58)
+        self.assertLess(np.diff(lights).max(), 1.5)
+
     def test_silence_noise_and_talk_are_not_music(self):
         rng = np.random.default_rng(2)
         talk = .2 * rng.standard_normal(60 * RATE)                            # bursts and pauses of uneven length, like talk

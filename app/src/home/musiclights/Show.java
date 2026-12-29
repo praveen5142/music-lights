@@ -8,7 +8,8 @@ import java.util.regex.*;
 
 /** Every bulb together. How each was set is kept in a file until every light has its own back. */
 final class Show {
-    static final int[] HUES = {0, 235, 45, 280, 150, 320, 200};
+    // Seven that look different on a wall, far apart from one to the next: red, green, blue, orange, light blue, magenta, yellow.
+    static final int[] HUES = {0, 130, 240, 30, 180, 315, 60};
     private static final String[] KEEP = {"22", "23", "24", "25", "21", "20"};       // put back in this order: the switch last
     private static final int TICK = 100, SILENT = 5000;
     private static final Pattern LINE = Pattern.compile("(.+) (\\S+) (\\S+) ([0-9a-f]+)");
